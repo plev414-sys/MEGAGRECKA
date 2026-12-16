@@ -1,76 +1,177 @@
 
 import urllib.request
 import re
-import time
-from html.parser import HTMLParser
-from urllib.parse import urljoin
+import json
+import os
+from datetime import date
 
 PAGE_URL = "https://raspisanie.nikasoft.ru/43205143.html"
-
-
-class Parser(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.scripts = []
-
-    def handle_starttag(self, tag, attrs):
-        if tag == "script":
-            src = dict(attrs).get("src")
-            if src and "/static/public/" in src:
-                self.scripts.append(src)
+CLASS_ID = "036"
 
 
 def download(url):
-    for attempt in range(5):
-        try:
-            request = urllib.request.Request(
-                url,
-                headers={"User-Agent": "Mozilla/5.0"}
-            )
-            with urllib.request.urlopen(request, timeout=40) as response:
-                return response.read().decode("utf-8", errors="replace")
-        except Exception as error:
-            print("Ошибка:", error)
-            if attempt < 4:
-                time.sleep(10)
-    raise RuntimeError("Не удалось скачать данные")
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "Mozilla/5.0"}
+    )
+    with urllib.request.urlopen(request, timeout=40) as response:
+        return response.read().decode("utf-8", errors="replace")
 
 
-print("Получаем страницу...")
+def extract_object(data, name):
+    match = re.search(
+        r'["\']' + re.escape(name) + r'["\']\s*:',
+        data
+    )
+    if not match:
+        raise ValueError("Не найден раздел: " + name)
+
+    start = data.find("{", match.end())
+    if start == -1:
+        raise ValueError("Нет объекта: " + name)
+
+    depth = 0
+    in_string = False
+    quote = None
+    escaped = False
+
+    for i in range(start, len(data)):
+        ch = data[i]
+
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote:
+                in_string = False
+            continue
+
+        if ch in ('"', "'"):
+            in_string = True
+            quote = ch
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return json.loads(data[start:i + 1])
+
+    raise ValueError("Не удалось прочитать: " + name)
+
+
+print("Скачиваем страницу...")
 html = download(PAGE_URL)
 
-parser = Parser()
-parser.feed(html)
+scripts = re.findall(
+    r'<script[^>]+src=["\']([^"\']+/static/public/[^"\']+)',
+    html
+)
 
-if not parser.scripts:
-    raise RuntimeError("Файл школы не найден")
+if not scripts:
+    raise RuntimeError("Не найден файл Nika-Soft")
 
-data_url = urljoin(PAGE_URL, parser.scripts[0])
+url = "https://raspisanie.nikasoft.ru" + scripts[0]
+print("Скачиваем данные:", url)
+data = download(url)
 
-print("Файл:", data_url)
-print("Скачиваем расписание...")
-data = download(data_url)
+print("Размер:", len(data))
 
-print("Размер файла:", len(data))
+subjects = extract_object(data, "SUBJECTS")
+rooms = extract_object(data, "ROOMS")
+teachers = extract_object(data, "TEACHERS")
+times = extract_object(data, "LESSON_TIMES")
+periods = extract_object(data, "PERIODS")
+all_schedule = extract_object(data, "CLASS_SCHEDULE")
 
-with open("output_nika_data.js", "w", encoding="utf-8") as f:
-    f.write(data)
+today = date.today()
 
-matches = list(re.finditer(r'["\']036["\']\s*:', data))
+period_id = None
+for pid, period in periods.items():
+    start = date.fromisoformat(
+        period["b"].split(".")[2] + "-" +
+        period["b"].split(".")[1] + "-" +
+        period["b"].split(".")[0]
+    )
+    end = date.fromisoformat(
+        period["e"].split(".")[2] + "-" +
+        period["e"].split(".")[1] + "-" +
+        period["e"].split(".")[0]
+    )
+    if start <= today <= end:
+        period_id = pid
+        break
 
-print("Записей с ID 036:", len(matches))
+if period_id is None:
+    period_id = list(all_schedule.keys())[-1]
 
-with open("output_diagnostic.txt", "w", encoding="utf-8") as f:
-    f.write("КЛАСС 9А — ID 036\n")
-    f.write("Файл: " + data_url + "\n")
-    f.write("Всего записей: " + str(len(matches)) + "\n\n")
+class_data = all_schedule[period_id][CLASS_ID]
 
-    for number, match in enumerate(matches[:20], 1):
-        start = max(0, match.start() - 700)
-        end = min(len(data), match.end() + 1200)
+days = {
+    "1": "Понедельник",
+    "2": "Вторник",
+    "3": "Среда",
+    "4": "Четверг",
+    "5": "Пятница",
+    "6": "Суббота",
+    "7": "Воскресенье"
+}
 
-        f.write(f"\n===== ЗАПИСЬ {number} =====\n")
-        f.write(data[start:end])
-        f.write("\n")
+result = {}
 
-print("Диагностика сохранена.")
+for slot, lesson in class_data.items():
+    if not slot.isdigit():
+        continue
+
+    day = slot[0]
+    number = slot[1:]
+
+    if day not in days:
+        continue
+
+    subject_ids = lesson.get("s", [])
+    room_ids = lesson.get("r", [])
+    teacher_ids = lesson.get("t", [])
+
+    if isinstance(subject_ids, str):
+        subject_ids = [subject_ids]
+    if isinstance(room_ids, str):
+        room_ids = [room_ids]
+    if isinstance(teacher_ids, str):
+        teacher_ids = [teacher_ids]
+
+    result.setdefault(days[day], []).append({
+        "number": int(number),
+        "time": times.get(number, ["", ""]),
+        "subjects": [
+            subjects.get(x, x) for x in subject_ids
+        ],
+        "rooms": [
+            rooms.get(x, x) for x in room_ids
+        ],
+        "teachers": [
+            teachers.get(x, x) for x in teacher_ids
+        ],
+        "groups": lesson.get("g", []),
+        "cancelled": subject_ids == ["F"]
+    })
+
+for day in result:
+    result[day].sort(key=lambda x: x["number"])
+
+output = {
+    "class": "9А",
+    "school": "МАОУ СОШ № 40",
+    "city": "Новороссийск",
+    "updated": today.isoformat(),
+    "period": periods[period_id],
+    "schedule": result
+}
+
+os.makedirs("output", exist_ok=True)
+
+with open("output/schedule.json", "w", encoding="utf-8") as f:
+    json.dump(output, f, ensure_ascii=False, indent=2)
+
+print("Расписание создано!")
+print("Дней:", len(result))
+print("Уроков:", sum(len(x) for x in result.values()))
