@@ -6,20 +6,17 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Download repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Check NikaSoft
-        run: |
-          python -c "import urllib.request; print(urllib.request.urlopen('https://raspisanie.nikasoft.ru/43205143.html').status)"
+      - name: Get schedule data
+        run: python scripts/get_schedule.py
