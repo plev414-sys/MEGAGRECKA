@@ -1,3 +1,4 @@
+
 name: NikaSoft checker
 
 on:
@@ -23,5 +24,14 @@ jobs:
 
       - name: Get schedule data
         run: |
-          python scripts/get_schedule.py | tee result.txt
+          python scripts/get_schedule.py 2>&1 | tee result.txt
           cat result.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save diagnostic files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nikasoft-diagnostic
+          path: output/
+          if-no-files-found: ignore
+          retention-days: 7
