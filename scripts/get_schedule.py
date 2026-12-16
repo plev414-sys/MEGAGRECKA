@@ -4,9 +4,24 @@ import re
 import json
 import os
 from datetime import date
+from html.parser import HTMLParser
+from urllib.parse import urljoin
+
 
 PAGE_URL = "https://raspisanie.nikasoft.ru/43205143.html"
 CLASS_ID = "036"
+
+
+class ScriptParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.scripts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "script":
+            src = dict(attrs).get("src")
+            if src and "/static/public/" in src:
+                self.scripts.append(src)
 
 
 def download(url):
@@ -26,9 +41,6 @@ def extract_object(data, name):
         raise ValueError("Не найден раздел: " + name)
 
     start = data.find("{", match.end())
-    if start == -1:
-        raise ValueError("Нет объекта: " + name)
-
     depth = 0
     in_string = False
     quote = None
@@ -56,24 +68,23 @@ def extract_object(data, name):
             if depth == 0:
                 return json.loads(data[start:i + 1])
 
-    raise ValueError("Не удалось прочитать: " + name)
+    raise ValueError("Ошибка чтения раздела: " + name)
 
 
 print("Скачиваем страницу...")
 html = download(PAGE_URL)
 
-scripts = re.findall(
-    r'<script[^>]+src=["\']([^"\']+/static/public/[^"\']+)',
-    html
-)
+parser = ScriptParser()
+parser.feed(html)
 
-if not scripts:
-    raise RuntimeError("Не найден файл Nika-Soft")
+if not parser.scripts:
+    raise RuntimeError("Ссылка на файл Nika-Soft не найдена")
 
-url = "https://raspisanie.nikasoft.ru" + scripts[0]
-print("Скачиваем данные:", url)
-data = download(url)
+data_url = urljoin(PAGE_URL, parser.scripts[0])
 
+print("Файл:", data_url)
+print("Скачиваем данные...")
+data = download(data_url)
 print("Размер:", len(data))
 
 subjects = extract_object(data, "SUBJECTS")
@@ -84,18 +95,18 @@ periods = extract_object(data, "PERIODS")
 all_schedule = extract_object(data, "CLASS_SCHEDULE")
 
 today = date.today()
-
 period_id = None
+
 for pid, period in periods.items():
     start = date.fromisoformat(
-        period["b"].split(".")[2] + "-" +
-        period["b"].split(".")[1] + "-" +
-        period["b"].split(".")[0]
+        period["b"][6:10] + "-" +
+        period["b"][3:5] + "-" +
+        period["b"][0:2]
     )
     end = date.fromisoformat(
-        period["e"].split(".")[2] + "-" +
-        period["e"].split(".")[1] + "-" +
-        period["e"].split(".")[0]
+        period["e"][6:10] + "-" +
+        period["e"][3:5] + "-" +
+        period["e"][0:2]
     )
     if start <= today <= end:
         period_id = pid
@@ -142,15 +153,9 @@ for slot, lesson in class_data.items():
     result.setdefault(days[day], []).append({
         "number": int(number),
         "time": times.get(number, ["", ""]),
-        "subjects": [
-            subjects.get(x, x) for x in subject_ids
-        ],
-        "rooms": [
-            rooms.get(x, x) for x in room_ids
-        ],
-        "teachers": [
-            teachers.get(x, x) for x in teacher_ids
-        ],
+        "subjects": [subjects.get(x, x) for x in subject_ids],
+        "rooms": [rooms.get(x, x) for x in room_ids],
+        "teachers": [teachers.get(x, x) for x in teacher_ids],
         "groups": lesson.get("g", []),
         "cancelled": subject_ids == ["F"]
     })
