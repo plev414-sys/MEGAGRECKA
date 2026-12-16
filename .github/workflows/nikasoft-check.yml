@@ -11,12 +11,17 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Get schedule data
-        run: python scripts/get_schedule.py
+        run: |
+          python scripts/get_schedule.py | tee result.txt
+          cat result.txt >> "$GITHUB_STEP_SUMMARY"
