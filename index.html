@@ -14,144 +14,245 @@
 
 body {
   margin: 0;
-  padding: 22px;
+  padding: 22px 16px 40px;
   background: #09090d;
-  color: white;
-  font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.container {
+  max-width: 520px;
+  margin: auto;
 }
 
 header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 30px;
-}
-
-h1 {
-  font-size: 27px;
-  margin: 0;
-  letter-spacing: -1px;
+  margin-bottom: 25px;
 }
 
 .logo {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.logo span {
   color: #a78bfa;
 }
 
+.status {
+  color: #a1a1aa;
+  font-size: 12px;
+}
+
 .card {
-  background: #17171f;
-  border: 1px solid #292936;
+  background: #15151d;
+  border: 1px solid #252530;
   border-radius: 20px;
   padding: 20px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
-.label {
-  color: #9999aa;
+.school {
+  color: #a1a1aa;
   font-size: 13px;
+  margin-bottom: 8px;
 }
 
-.value {
-  font-size: 23px;
+.class {
+  font-size: 27px;
+  font-weight: 800;
+}
+
+.clock {
+  font-size: 36px;
+  font-weight: 750;
+  margin-top: 17px;
+  letter-spacing: -1px;
+}
+
+.date {
+  color: #a1a1aa;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.section-title {
+  font-size: 19px;
+  font-weight: 750;
+  margin-bottom: 16px;
+}
+
+.day {
+  color: #a78bfa;
+  font-size: 13px;
+  margin-top: -9px;
+  margin-bottom: 16px;
+}
+
+.lesson {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid #292934;
+}
+
+.lesson:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.lesson-left {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.number {
+  width: 31px;
+  height: 31px;
+  border-radius: 10px;
+  background: #252334;
+  color: #c4b5fd;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
   font-weight: 700;
-  margin-top: 8px;
 }
 
-#clock {
-  font-size: 35px;
-  font-weight: 700;
-  letter-spacing: 1px;
+.subject {
+  font-size: 14px;
+  font-weight: 650;
 }
 
-button {
-  border: 0;
-  border-radius: 13px;
-  padding: 15px;
-  color: white;
-  background: #7656e8;
-  font-size: 15px;
-  font-weight: 600;
+.room {
+  color: #a1a1aa;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.room-badge {
+  background: #22222d;
+  color: #c4b5fd;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.info {
+  color: #a1a1aa;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 13px;
+}
+
+.button {
+  display: block;
   width: 100%;
+  border: 1px solid #353342;
+  background: #211e31;
+  color: #c4b5fd;
+  padding: 14px;
+  border-radius: 13px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
   margin-top: 12px;
+  cursor: pointer;
 }
 
-button:active {
+.button:active {
   opacity: .7;
 }
 
-iframe {
-  width: 100%;
-  height: 600px;
-  border: 0;
-  border-radius: 13px;
-  background: white;
-}
-
 .footer {
-  color: #777787;
   text-align: center;
-  font-size: 12px;
-  margin-top: 30px;
+  color: #626271;
+  font-size: 11px;
+  margin-top: 25px;
 }
 </style>
 </head>
 
 <body>
+<div class="container">
 
 <header>
-  <div>
-    <h1><span class="logo">Mega</span>Schedule</h1>
-    <div class="label">Твоё школьное расписание</div>
-  </div>
-  <div style="font-size:28px">📚</div>
+  <div class="logo">Mega<span>Schedule</span></div>
+  <div class="status">● Онлайн-интерфейс</div>
 </header>
 
 <div class="card">
-  <div class="label">ТВОЙ КЛАСС</div>
-  <div class="value">9 «А»</div>
-  <div class="label" style="margin-top:8px">
-    МАОУ СОШ №40 · Новороссийск
+  <div class="school">МАОУ СОШ № 40 · Новороссийск</div>
+  <div class="class">9 «А»</div>
+  <div class="clock" id="clock">00:00:00</div>
+  <div class="date" id="date">Загрузка даты...</div>
+</div>
+
+<div class="card">
+  <div class="section-title">Расписание</div>
+  <div class="day">Среда · 7 уроков</div>
+  <div id="schedule"></div>
+  <div class="info">
+    Расписание среды добавлено вручную. Автоматическую синхронизацию с НИКА-Софт подключим отдельно.
   </div>
 </div>
 
 <div class="card">
-  <div class="label">ТЕКУЩЕЕ ВРЕМЯ</div>
-  <div id="clock">00:00:00</div>
-  <div id="date" class="label"></div>
+  <div class="section-title">Следующий урок</div>
+  <div style="font-size:14px;color:#a1a1aa;">
+    Время звонков пока не добавлено.
+  </div>
+  <div class="info">
+    Когда узнаем расписание звонков, здесь появится обратный отсчёт до следующего урока.
+  </div>
 </div>
 
-<div class="card">
-  <div class="label">РАСПИСАНИЕ</div>
-  <div class="value">9 «А»</div>
-  <p class="label">
-    Актуальное расписание загружается из НИКА-Софт.
-  </p>
+<a class="button" href="https://raspisanie.nikasoft.ru/43205143.html" target="_blank">
+  Открыть НИКА-Софт ↗
+</a>
 
-  <button onclick="openSchedule()">
-    Открыть расписание ↗
-  </button>
+<button class="button" onclick="refreshPage()">
+  Обновить экран
+</button>
 
-  <button onclick="refreshSchedule()"
-    style="background:#292936">
-    Обновить расписание
-  </button>
-</div>
+<div class="footer">MEGASCHEDULE · VERSION 1.0</div>
 
-<div class="card">
-  <div class="label">РАСПИСАНИЕ НИКА-СОФТ</div>
-  <iframe
-    id="schedule"
-    src="https://raspisanie.nikasoft.ru/43205143.html"
-    title="Школьное расписание">
-  </iframe>
-</div>
-
-<div class="footer">
-  MEGASCHEDULE · VERSION 1.0
 </div>
 
 <script>
-const SOURCE =
-"https://raspisanie.nikasoft.ru/43205143.html";
+const lessons = [
+  { subject: "Стилистика", room: "30" },
+  { subject: "Литература", room: "30" },
+  { subject: "Русский язык", room: "30" },
+  { subject: "Информатика", room: "19/35" },
+  { subject: "Алгебра", room: "61" },
+  { subject: "Функциональная грамотность", room: "61" },
+  { subject: "Физкультура", room: "Спортзал 2" }
+];
+
+function renderSchedule() {
+  const container = document.getElementById("schedule");
+
+  container.innerHTML = lessons.map((lesson, index) => `
+    <div class="lesson">
+      <div class="lesson-left">
+        <div class="number">${index + 1}</div>
+        <div>
+          <div class="subject">${lesson.subject}</div>
+        </div>
+      </div>
+      <div class="room-badge">${lesson.room}</div>
+    </div>
+  `).join("");
+}
 
 function updateClock() {
   const now = new Date();
@@ -167,21 +268,14 @@ function updateClock() {
     });
 }
 
-function openSchedule() {
-  window.open(SOURCE, "_blank");
+function refreshPage() {
+  renderSchedule();
+  updateClock();
 }
 
-function refreshSchedule() {
-  const frame = document.getElementById("schedule");
-  frame.src = SOURCE + "?refresh=" + Date.now();
-}
-
+renderSchedule();
 updateClock();
 setInterval(updateClock, 1000);
-
-// Обновление встроенного расписания каждые 5 минут
-setInterval(refreshSchedule, 300000);
 </script>
-
 </body>
 </html>
