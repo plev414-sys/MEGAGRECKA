@@ -1,16 +1,14 @@
 
 import urllib.request
-import urllib.error
-import time
 import re
-import os
+import time
 from html.parser import HTMLParser
 from urllib.parse import urljoin
 
 PAGE_URL = "https://raspisanie.nikasoft.ru/43205143.html"
 
 
-class ScriptParser(HTMLParser):
+class Parser(HTMLParser):
     def __init__(self):
         super().__init__()
         self.scripts = []
@@ -22,10 +20,9 @@ class ScriptParser(HTMLParser):
                 self.scripts.append(src)
 
 
-def download(url, attempts=5):
-    for attempt in range(1, attempts + 1):
+def download(url):
+    for attempt in range(5):
         try:
-            print(f"Подключение {attempt}/{attempts}: {url}")
             request = urllib.request.Request(
                 url,
                 headers={"User-Agent": "Mozilla/5.0"}
@@ -33,74 +30,47 @@ def download(url, attempts=5):
             with urllib.request.urlopen(request, timeout=40) as response:
                 return response.read().decode("utf-8", errors="replace")
         except Exception as error:
-            print(f"Ошибка подключения: {error}")
-            if attempt < attempts:
+            print("Ошибка:", error)
+            if attempt < 4:
                 time.sleep(10)
-
-    raise RuntimeError("Не удалось подключиться после нескольких попыток")
-
-
-def main():
-    os.makedirs("output", exist_ok=True)
-
-    print("ШАГ 1: Получаем страницу школы")
-    html = download(PAGE_URL)
-
-    parser = ScriptParser()
-    parser.feed(html)
-
-    if not parser.scripts:
-        raise RuntimeError("На странице не найден файл данных школы")
-
-    data_url = urljoin(PAGE_URL, parser.scripts[0])
-
-    print("ШАГ 2: Найден файл данных")
-    print(data_url)
-
-    data = download(data_url)
-
-    with open("output/nika_data.js", "w", encoding="utf-8") as file:
-        file.write(data)
-
-    print("ШАГ 3: Файл сохранён")
-    print("Размер:", len(data), "символов")
-
-    patterns = [
-        r"9\s*[АA]",
-        r"понедельник",
-        r"вторник",
-        r"среда",
-        r"четверг",
-        r"пятница",
-        r"суббота",
-        r"кабинет",
-        r"расписание"
-    ]
-
-    found = 0
-
-    with open("output/diagnostic.txt", "w", encoding="utf-8") as report:
-        report.write("Файл: " + data_url + "\n")
-        report.write("Размер: " + str(len(data)) + "\n")
-
-        for pattern in patterns:
-            matches = list(re.finditer(pattern, data, re.IGNORECASE))
-
-            for match in matches[:5]:
-                start = max(0, match.start() - 300)
-                end = min(len(data), match.end() + 700)
-
-                fragment = data[start:end]
-                report.write(
-                    "\n\n--- НАЙДЕНО: " + pattern + " ---\n"
-                )
-                report.write(fragment)
-                found += 1
-
-    print("ШАГ 4: Диагностика завершена")
-    print("Найдено совпадений:", found)
-    print("Файлы находятся в папке output")
+    raise RuntimeError("Не удалось скачать данные")
 
 
-if __name__ == "__main__":
-    main()
+print("Получаем страницу...")
+html = download(PAGE_URL)
+
+parser = Parser()
+parser.feed(html)
+
+if not parser.scripts:
+    raise RuntimeError("Файл школы не найден")
+
+data_url = urljoin(PAGE_URL, parser.scripts[0])
+
+print("Файл:", data_url)
+print("Скачиваем расписание...")
+data = download(data_url)
+
+print("Размер файла:", len(data))
+
+with open("output_nika_data.js", "w", encoding="utf-8") as f:
+    f.write(data)
+
+matches = list(re.finditer(r'["\']036["\']\s*:', data))
+
+print("Записей с ID 036:", len(matches))
+
+with open("output_diagnostic.txt", "w", encoding="utf-8") as f:
+    f.write("КЛАСС 9А — ID 036\n")
+    f.write("Файл: " + data_url + "\n")
+    f.write("Всего записей: " + str(len(matches)) + "\n\n")
+
+    for number, match in enumerate(matches[:20], 1):
+        start = max(0, match.start() - 700)
+        end = min(len(data), match.end() + 1200)
+
+        f.write(f"\n===== ЗАПИСЬ {number} =====\n")
+        f.write(data[start:end])
+        f.write("\n")
+
+print("Диагностика сохранена.")
