@@ -1,0 +1,25 @@
+name: NikaSoft checker
+
+on:
+  schedule:
+    - cron: "0 */5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check NikaSoft
+        run: |
+          python -c "import urllib.request; print(urllib.request.urlopen('https://raspisanie.nikasoft.ru/43205143.html').status)"
