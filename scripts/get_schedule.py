@@ -1,51 +1,69 @@
 import urllib.request
 from html.parser import HTMLParser
 from urllib.parse import urljoin
+import re
 
 URL = "https://raspisanie.nikasoft.ru/43205143.html"
 
 
-class PageParser(HTMLParser):
+class Parser(HTMLParser):
     def __init__(self):
         super().__init__()
         self.scripts = []
-        self.frames = []
-        self.links = []
 
     def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-
-        if tag == "script" and attrs.get("src"):
-            self.scripts.append(attrs["src"])
-
-        if tag == "iframe" and attrs.get("src"):
-            self.frames.append(attrs["src"])
-
-        if tag == "a" and attrs.get("href"):
-            self.links.append(attrs["href"])
+        if tag == "script":
+            src = dict(attrs).get("src")
+            if src and "/static/public/" in src:
+                self.scripts.append(src)
 
 
-request = urllib.request.Request(
-    URL,
-    headers={"User-Agent": "Mozilla/5.0"}
-)
+def get(url):
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "Mozilla/5.0"}
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return response.read().decode("utf-8", errors="replace")
 
-with urllib.request.urlopen(request, timeout=30) as response:
-    html = response.read().decode("utf-8", errors="replace")
 
-parser = PageParser()
+html = get(URL)
+parser = Parser()
 parser.feed(html)
 
-print("СТАТУС: страница получена")
-print("\nСКРИПТЫ:")
-for item in parser.scripts:
-    print(urljoin(URL, item))
+if not parser.scripts:
+    print("Файл с данными школы не найден")
+    raise SystemExit(1)
 
-print("\nФРЕЙМЫ:")
-for item in parser.frames:
-    print(urljoin(URL, item))
+data_url = urljoin(URL, parser.scripts[0])
+data = get(data_url)
 
-print("\nССЫЛКИ С РАСПИСАНИЕМ:")
-for item in parser.links:
-    if any(word in item.lower() for word in ("schedule", "class", "data", "nika")):
-        print(urljoin(URL, item))
+print("ФАЙЛ:", data_url)
+print("РАЗМЕР:", len(data), "символов")
+
+patterns = [
+    r"9\s*[АA]",
+    r"понедельник",
+    r"вторник",
+    r"среда",
+    r"четверг",
+    r"пятница",
+    r"суббота",
+    r"кабинет",
+    r"расписание"
+]
+
+found = 0
+
+for pattern in patterns:
+    matches = list(re.finditer(pattern, data, re.IGNORECASE))
+    for match in matches[:3]:
+        start = max(0, match.start() - 250)
+        end = min(len(data), match.end() + 500)
+        print("\n--- НАЙДЕНО:", pattern, "---")
+        print(data[start:end])
+        found += 1
+
+if found == 0:
+    print("\nНАЧАЛО ФАЙЛА:")
+    print(data[:5000])
