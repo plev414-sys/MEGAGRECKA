@@ -24,8 +24,11 @@ jobs:
 
       - name: Get schedule data
         run: |
+          set -o pipefail
           python scripts/get_schedule.py 2>&1 | tee result.txt
-          cat result.txt >> "$GITHUB_STEP_SUMMARY"
+
+          echo "=== DIAGNOSTIC ==="
+          cat output/diagnostic.txt
 
       - name: Save diagnostic files
         if: always()
